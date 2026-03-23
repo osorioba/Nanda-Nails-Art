@@ -131,21 +131,126 @@ const formatWhatsAppLink = (phone: string) => {
 
 const ConfigWarning = () => {
   if (isSupabaseConfigured) return null;
+  
+  const hasUrl = !!process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const hasKey = !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  
   return (
     <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
       <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-      <div>
-        <p className="text-sm font-bold text-amber-900">Supabase não configurado</p>
-        <p className="text-xs text-amber-700 mt-1">
-          Por favor, configure as variáveis de ambiente <code className="bg-amber-100 px-1 rounded">NEXT_PUBLIC_SUPABASE_URL</code> e <code className="bg-amber-100 px-1 rounded">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> para habilitar o cadastro e login.
+      <div className="space-y-2">
+        <p className="text-sm font-bold text-amber-900">Configuração do Supabase Incompleta</p>
+        <p className="text-xs text-amber-700 leading-relaxed">
+          O sistema detectou que as seguintes variáveis estão faltando ou são inválidas:
+        </p>
+        <ul className="text-[10px] space-y-1">
+          <li className={`flex items-center gap-2 ${hasUrl ? 'text-green-600' : 'text-red-600 font-bold'}`}>
+            {hasUrl ? '✓' : '✗'} NEXT_PUBLIC_SUPABASE_URL {!hasUrl && '(Faltando)'}
+          </li>
+          <li className={`flex items-center gap-2 ${hasKey ? 'text-green-600' : 'text-red-600 font-bold'}`}>
+            {hasKey ? '✓' : '✗'} NEXT_PUBLIC_SUPABASE_ANON_KEY {!hasKey && '(Faltando)'}
+          </li>
+        </ul>
+        <p className="text-[10px] text-amber-600 mt-2 italic">
+          Dica: Após adicionar as variáveis no menu &quot;Settings&quot;, o app pode precisar de alguns segundos para atualizar.
         </p>
       </div>
     </div>
   );
 };
 
-const LoginScreen = ({ onLogin, onRegisterClick }: { onLogin: (role: 'user' | 'admin', user?: any) => void, onRegisterClick: () => void }) => {
-  const [email, setEmail] = useState('');
+const ForgotPasswordScreen = ({ onBack }: { onBack: () => void }) => {
+  const [username, setUsername] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMessage(null);
+    setLoading(true);
+
+    try {
+      if (!isSupabaseConfigured) {
+        setMessage({ type: 'error', text: 'Sistema não configurado.' });
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from('contacts')
+        .select('username, email')
+        .eq('username', username)
+        .single();
+
+      if (error || !data) {
+        setMessage({ type: 'error', text: 'Usuário não encontrado em nossa base.' });
+      } else {
+        setMessage({ 
+          type: 'success', 
+          text: `Um link de redefinição foi enviado para o e-mail cadastrado deste usuário (Simulação).` 
+        });
+      }
+    } catch (err) {
+      setMessage({ type: 'error', text: 'Erro ao processar solicitação.' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <motion.div 
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      className="min-h-screen flex items-center justify-center bg-[#faf9f8] px-6"
+    >
+      <div className="w-full max-w-md space-y-8 bg-white p-10 rounded-3xl shadow-2xl border border-outline-variant/10">
+        <div className="flex items-center gap-4 mb-2">
+          <button onClick={onBack} className="p-2 hover:bg-surface-container rounded-full transition-colors">
+            <ArrowLeft className="w-5 h-5 text-primary" />
+          </button>
+          <h2 className="font-headline text-2xl font-bold text-on-surface italic">Redefinir Senha</h2>
+        </div>
+
+        <p className="text-sm text-on-surface-variant leading-relaxed">
+          Insira seu nome de usuário para receber as instruções de recuperação no e-mail cadastrado.
+        </p>
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {message && (
+            <div className={`p-4 rounded-xl flex items-center gap-3 text-sm ${
+              message.type === 'success' ? 'bg-green-50 text-green-700 border border-green-100' : 'bg-red-50 text-red-700 border border-red-100'
+            }`}>
+              {message.type === 'success' ? <Check className="w-5 h-5" /> : <AlertCircle className="w-5 h-5" />}
+              {message.text}
+            </div>
+          )}
+
+          <div className="relative">
+            <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-on-surface-variant/50" />
+            <input 
+              type="text" 
+              required
+              placeholder="Seu nome de usuário"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              className="w-full pl-12 pr-4 py-4 bg-surface-container-low rounded-xl border-0 focus:ring-2 focus:ring-primary transition-all placeholder:text-on-surface-variant/40"
+            />
+          </div>
+
+          <button 
+            type="submit"
+            disabled={loading}
+            className="w-full py-4 bg-gradient-to-r from-primary to-primary-container text-white font-bold rounded-xl shadow-lg hover:opacity-90 transition-all active:scale-95 disabled:opacity-50"
+          >
+            {loading ? 'Enviando...' : 'Enviar Instruções'}
+          </button>
+        </form>
+      </div>
+    </motion.div>
+  );
+};
+
+const LoginScreen = ({ onLogin, onRegisterClick, onForgotPasswordClick }: { onLogin: (role: 'user' | 'admin', user?: any) => void, onRegisterClick: () => void, onForgotPasswordClick: () => void }) => {
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -165,12 +270,12 @@ const LoginScreen = ({ onLogin, onRegisterClick }: { onLogin: (role: 'user' | 'a
       const { data, error: supabaseError } = await supabase
         .from('contacts')
         .select('*')
-        .eq('email', email)
+        .eq('username', username)
         .eq('password', password)
         .single();
 
       if (supabaseError || !data) {
-        setError('Credenciais inválidas. Por favor, tente novamente.');
+        setError('Usuário ou senha inválidos. Por favor, tente novamente.');
         return;
       }
 
@@ -208,13 +313,13 @@ const LoginScreen = ({ onLogin, onRegisterClick }: { onLogin: (role: 'user' | 'a
           )}
           <div className="space-y-4">
             <div className="relative">
-              <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-on-surface-variant/50" />
+              <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-on-surface-variant/50" />
               <input 
-                type="email" 
+                type="text" 
                 required
-                placeholder="E-mail"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Usuário"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
                 className="w-full pl-12 pr-4 py-4 bg-surface-container-low rounded-xl border-0 focus:ring-2 focus:ring-primary transition-all placeholder:text-on-surface-variant/40"
               />
             </div>
@@ -246,14 +351,25 @@ const LoginScreen = ({ onLogin, onRegisterClick }: { onLogin: (role: 'user' | 'a
               >
                 {loading ? 'Entrando...' : 'Entrar no Ateliê'}
               </button>
+            <div className="flex items-center justify-center gap-4">
+              <button 
+                type="button"
+                disabled={loading}
+                onClick={onForgotPasswordClick}
+                className="py-2 text-on-surface-variant/60 font-medium text-sm hover:text-primary transition-all disabled:opacity-50"
+              >
+                Esqueci a senha
+              </button>
+              <div className="w-[1px] h-4 bg-outline-variant/30"></div>
               <button 
                 type="button"
                 disabled={loading}
                 onClick={onRegisterClick}
-                className="w-full py-2 text-primary font-bold text-sm hover:underline transition-all disabled:opacity-50"
+                className="py-2 text-primary font-bold text-sm hover:underline transition-all disabled:opacity-50"
               >
                 Criar cadastro
               </button>
+            </div>
             </div>
         </form>
       </div>
@@ -264,13 +380,33 @@ const LoginScreen = ({ onLogin, onRegisterClick }: { onLogin: (role: 'user' | 'a
 const RegisterScreen = ({ onRegister, onBack }: { onRegister: (data: any) => void, onBack: () => void }) => {
   const [formData, setFormData] = useState({
     name: '',
+    username: '',
     email: '',
     phone: '',
     address: '',
     password: ''
   });
+  const [isUsernameEdited, setIsUsernameEdited] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const generateUsername = (name: string) => {
+    return name
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '') // Remove accents
+      .replace(/[^a-z0-9]/g, '.') // Replace non-alphanumeric with dot
+      .replace(/\.+/g, '.') // Remove multiple dots
+      .replace(/^\.|\.$/g, ''); // Remove leading/trailing dots
+  };
+
+  const handleNameChange = (name: string) => {
+    const updates: any = { name };
+    if (!isUsernameEdited) {
+      updates.username = generateUsername(name);
+    }
+    setFormData({ ...formData, ...updates });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -291,7 +427,7 @@ const RegisterScreen = ({ onRegister, onBack }: { onRegister: (data: any) => voi
 
       if (supabaseError) {
         if (supabaseError.code === '23505') {
-          setError('Este e-mail já está cadastrado.');
+          setError('Este usuário ou e-mail já está cadastrado.');
         } else {
           setError('Erro ao realizar cadastro: ' + supabaseError.message);
         }
@@ -337,7 +473,21 @@ const RegisterScreen = ({ onRegister, onBack }: { onRegister: (data: any) => voi
                 required
                 placeholder="Nome completo *"
                 value={formData.name}
-                onChange={(e) => setFormData({...formData, name: e.target.value})}
+                onChange={(e) => handleNameChange(e.target.value)}
+                className="w-full pl-12 pr-4 py-4 bg-surface-container-low rounded-xl border-0 focus:ring-2 focus:ring-primary transition-all placeholder:text-on-surface-variant/40"
+              />
+            </div>
+            <div className="relative">
+              <Tag className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-on-surface-variant/50" />
+              <input 
+                type="text" 
+                required
+                placeholder="Nome de usuário (ex: maria.silva) *"
+                value={formData.username}
+                onChange={(e) => {
+                  setIsUsernameEdited(true);
+                  setFormData({...formData, username: e.target.value});
+                }}
                 className="w-full pl-12 pr-4 py-4 bg-surface-container-low rounded-xl border-0 focus:ring-2 focus:ring-primary transition-all placeholder:text-on-surface-variant/40"
               />
             </div>
@@ -1288,6 +1438,7 @@ const HomeScreen = ({ onBook }: { onBook: () => void }) => {
 export default function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
+  const [isResettingPassword, setIsResettingPassword] = useState(false);
   const [userRole, setUserRole] = useState<'user' | 'admin'>('user');
   const [activeTab, setActiveTab] = useState('home');
   const [currentScreen, setCurrentScreen] = useState('home');
@@ -1328,6 +1479,7 @@ export default function App() {
   const handleLogout = () => {
     setIsLoggedIn(false);
     setIsRegistering(false);
+    setIsResettingPassword(false);
     setCurrentUserContact(null);
     setActiveTab('home');
     setCurrentScreen('home');
@@ -1386,7 +1538,16 @@ export default function App() {
     if (isRegistering) {
       return <RegisterScreen onRegister={handleRegister} onBack={() => setIsRegistering(false)} />;
     }
-    return <LoginScreen onLogin={handleLogin} onRegisterClick={() => setIsRegistering(true)} />;
+    if (isResettingPassword) {
+      return <ForgotPasswordScreen onBack={() => setIsResettingPassword(false)} />;
+    }
+    return (
+      <LoginScreen 
+        onLogin={handleLogin} 
+        onRegisterClick={() => setIsRegistering(true)} 
+        onForgotPasswordClick={() => setIsResettingPassword(true)}
+      />
+    );
   }
 
   return (

@@ -3,27 +3,16 @@ import { createClient } from '@supabase/supabase-js';
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-// Check if variables are present and valid URLs
-const isValidUrl = (url: string | undefined): url is string => {
-  if (!url) return false;
-  try {
-    new URL(url);
-    return url.startsWith('http://') || url.startsWith('https://');
-  } catch {
-    return false;
-  }
-};
-
-const isConfigured = isValidUrl(supabaseUrl) && !!supabaseAnonKey;
-
-if (!isConfigured) {
-  console.warn('Supabase URL or Anon Key is missing or invalid. Using a dummy client to prevent crash.');
-}
-
-// Initialize with valid values or placeholders to avoid "Invalid supabaseUrl" error
-export const supabase = createClient(
-  isValidUrl(supabaseUrl) ? supabaseUrl : 'https://placeholder.supabase.co',
-  supabaseAnonKey || 'placeholder'
+// Check if Supabase is properly configured with a valid URL
+export const isSupabaseConfigured = !!(
+  supabaseUrl && 
+  supabaseAnonKey && 
+  supabaseUrl.startsWith('http')
 );
 
-export const isSupabaseConfigured = isConfigured;
+// We must export something named 'supabase' because it's imported in page.tsx
+// If not configured, we provide a dummy client that will fail on calls but won't crash on import
+export const supabase = createClient(
+  isSupabaseConfigured ? supabaseUrl! : 'https://placeholder.supabase.co',
+  isSupabaseConfigured ? supabaseAnonKey! : 'placeholder'
+);
