@@ -40,7 +40,8 @@ import {
   Copy,
   Eye,
   EyeOff,
-  AlertCircle
+  AlertCircle,
+  ShoppingBag
 } from 'lucide-react';
 import Image from 'next/image';
 
@@ -764,9 +765,36 @@ const ProfileScreen = ({ userContact, onUpdate }: { userContact: any, onUpdate: 
   );
 };
 
-const AdminScreen = ({ allContacts, onDelete, onUpdate }: { allContacts: any[], onDelete: (id: any) => void, onUpdate: (id: any, data: any) => void }) => {
+const AdminScreen = ({ 
+  allContacts, 
+  allServices, 
+  allProducts,
+  onDeleteContact, 
+  onUpdateContact,
+  onDeleteService,
+  onUpdateService,
+  onCreateService,
+  onDeleteProduct,
+  onUpdateProduct,
+  onCreateProduct
+}: { 
+  allContacts: any[], 
+  allServices: any[],
+  allProducts: any[],
+  onDeleteContact: (id: any) => void, 
+  onUpdateContact: (id: any, data: any) => void,
+  onDeleteService: (id: any) => void,
+  onUpdateService: (id: any, data: any) => void,
+  onCreateService: (data: any) => void,
+  onDeleteProduct: (id: any) => void,
+  onUpdateProduct: (id: any, data: any) => void,
+  onCreateProduct: (data: any) => void
+}) => {
+  const [activeTab, setActiveTab] = useState<'contacts' | 'services' | 'products'>('contacts');
   const [editingId, setEditingId] = useState<any | null>(null);
   const [editData, setEditData] = useState<any>(null);
+  const [isAdding, setIsAdding] = useState(false);
+  const [newData, setNewData] = useState<any>({});
   const [copyId, setCopyId] = useState<any | null>(null);
 
   const handleCopy = (id: any, text: string) => {
@@ -775,16 +803,25 @@ const AdminScreen = ({ allContacts, onDelete, onUpdate }: { allContacts: any[], 
     setTimeout(() => setCopyId(null), 2000);
   };
 
-  const handleEdit = (contact: any) => {
-    setEditingId(contact.id);
-    setEditData(contact);
+  const startEdit = (item: any) => {
+    setEditingId(item.id);
+    setEditData({ ...item });
   };
 
   const handleSave = () => {
     if (editingId !== null) {
-      onUpdate(editingId, editData);
+      if (activeTab === 'contacts') onUpdateContact(editingId, editData);
+      else if (activeTab === 'services') onUpdateService(editingId, editData);
+      else if (activeTab === 'products') onUpdateProduct(editingId, editData);
       setEditingId(null);
     }
+  };
+
+  const handleCreate = () => {
+    if (activeTab === 'services') onCreateService(newData);
+    else if (activeTab === 'products') onCreateProduct(newData);
+    setIsAdding(false);
+    setNewData({});
   };
 
   return (
@@ -796,7 +833,7 @@ const AdminScreen = ({ allContacts, onDelete, onUpdate }: { allContacts: any[], 
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-12 gap-6">
         <div>
           <h2 className="font-headline text-4xl md:text-5xl italic text-primary">Painel Administrativo</h2>
-          <p className="text-on-surface-variant mt-2">Gestão centralizada de todos os contatos do Ateliê.</p>
+          <p className="text-on-surface-variant mt-2">Gestão centralizada do Ateliê.</p>
         </div>
         <div className="flex items-center gap-4 bg-white p-2 rounded-2xl shadow-md border border-outline-variant/10">
           <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
@@ -809,126 +846,287 @@ const AdminScreen = ({ allContacts, onDelete, onUpdate }: { allContacts: any[], 
         </div>
       </div>
 
+      {/* Tabs */}
+      <div className="flex gap-4 mb-8 overflow-x-auto pb-2">
+        {[
+          { id: 'contacts', label: 'Contatos', icon: <Users className="w-4 h-4" /> },
+          { id: 'services', label: 'Serviços', icon: <LayoutGrid className="w-4 h-4" /> },
+          { id: 'products', label: 'Produtos', icon: <ShoppingBag className="w-4 h-4" /> },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => {
+              setActiveTab(tab.id as any);
+              setEditingId(null);
+              setIsAdding(false);
+            }}
+            className={`flex items-center gap-2 px-6 py-3 rounded-full font-bold text-sm transition-all whitespace-nowrap ${
+              activeTab === tab.id 
+                ? 'bg-primary text-white shadow-lg' 
+                : 'bg-white text-on-surface-variant hover:bg-surface-container border border-outline-variant/10'
+            }`}
+          >
+            {tab.icon}
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       <div className="bg-white rounded-3xl shadow-2xl border border-outline-variant/10 overflow-hidden">
+        <div className="p-6 border-b border-outline-variant/10 flex justify-between items-center">
+          <h3 className="font-headline text-xl font-bold capitalize">
+            {activeTab === 'contacts' ? 'Lista de Clientes' : activeTab === 'services' ? 'Catálogo de Serviços' : 'Inventário de Produtos'}
+          </h3>
+          {activeTab !== 'contacts' && (
+            <button 
+              onClick={() => setIsAdding(true)}
+              className="flex items-center gap-2 px-4 py-2 bg-primary/10 text-primary rounded-xl font-bold text-sm hover:bg-primary hover:text-white transition-all"
+            >
+              <Plus className="w-4 h-4" /> Novo {activeTab === 'services' ? 'Serviço' : 'Produto'}
+            </button>
+          )}
+        </div>
+
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-surface-container-low border-b border-outline-variant/10">
-                <th className="p-6 text-xs font-bold text-on-surface-variant uppercase tracking-widest">Cliente</th>
-                <th className="p-6 text-xs font-bold text-on-surface-variant uppercase tracking-widest">Contato</th>
-                <th className="p-6 text-xs font-bold text-on-surface-variant uppercase tracking-widest">Endereço / Último Atendimento</th>
+                {activeTab === 'contacts' ? (
+                  <>
+                    <th className="p-6 text-xs font-bold text-on-surface-variant uppercase tracking-widest">Cliente</th>
+                    <th className="p-6 text-xs font-bold text-on-surface-variant uppercase tracking-widest">Contato</th>
+                    <th className="p-6 text-xs font-bold text-on-surface-variant uppercase tracking-widest">Endereço / Último Atendimento</th>
+                  </>
+                ) : activeTab === 'services' ? (
+                  <>
+                    <th className="p-6 text-xs font-bold text-on-surface-variant uppercase tracking-widest">Serviço</th>
+                    <th className="p-6 text-xs font-bold text-on-surface-variant uppercase tracking-widest">Duração</th>
+                    <th className="p-6 text-xs font-bold text-on-surface-variant uppercase tracking-widest">Preço</th>
+                  </>
+                ) : (
+                  <>
+                    <th className="p-6 text-xs font-bold text-on-surface-variant uppercase tracking-widest">Produto</th>
+                    <th className="p-6 text-xs font-bold text-on-surface-variant uppercase tracking-widest">Preço</th>
+                    <th className="p-6 text-xs font-bold text-on-surface-variant uppercase tracking-widest">Estoque</th>
+                  </>
+                )}
                 <th className="p-6 text-xs font-bold text-on-surface-variant uppercase tracking-widest text-right">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/10">
-              {allContacts.map((contact) => (
-                <tr key={contact.id} className="hover:bg-surface-container-low/50 transition-colors">
+              {/* Add New Row */}
+              {isAdding && (
+                <tr className="bg-primary/5">
                   <td className="p-6">
-                    <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
-                        {contact.name.charAt(0)}
-                      </div>
-                      {editingId === contact.id ? (
-                        <input 
-                          value={editData.name}
-                          onChange={(e) => setEditData({...editData, name: e.target.value})}
-                          className="px-3 py-1 bg-surface-container-low rounded border focus:ring-1 focus:ring-primary"
-                        />
-                      ) : (
-                        <span className="font-bold text-on-surface">{contact.name}</span>
-                      )}
-                    </div>
+                    <input 
+                      placeholder="Nome"
+                      value={newData.name || newData.title || ''}
+                      onChange={(e) => setNewData({ ...newData, [activeTab === 'services' ? 'title' : 'name']: e.target.value })}
+                      className="w-full px-3 py-2 bg-white rounded border border-primary/20 focus:ring-1 focus:ring-primary text-sm"
+                    />
                   </td>
                   <td className="p-6">
-                    <div className="space-y-1">
-                      {editingId === contact.id ? (
-                        <>
-                          <input 
-                            value={editData.email}
-                            onChange={(e) => setEditData({...editData, email: e.target.value})}
-                            className="block px-3 py-1 bg-surface-container-low rounded border focus:ring-1 focus:ring-primary text-sm mb-1"
-                          />
-                          <input 
-                            value={editData.phone}
-                            onChange={(e) => setEditData({...editData, phone: e.target.value})}
-                            className="block px-3 py-1 bg-surface-container-low rounded border focus:ring-1 focus:ring-primary text-sm"
-                          />
-                        </>
-                      ) : (
-                        <>
-                          <p className="text-sm text-on-surface-variant">{contact.email}</p>
-                          <div className="flex items-center gap-2">
-                            <p className="text-xs font-medium text-on-surface-variant/70">{contact.phone}</p>
-                            <a 
-                              href={formatWhatsAppLink(contact.phone)} 
-                              target="_blank" 
-                              rel="noopener noreferrer"
-                              className="text-[#25D366] hover:opacity-80 transition-opacity"
-                              title="Conversar no WhatsApp"
-                            >
-                              <WhatsAppIcon className="w-4 h-4" />
-                            </a>
-                          </div>
-                        </>
-                      )}
-                    </div>
+                    <input 
+                      placeholder={activeTab === 'services' ? 'Minutos' : 'Preço'}
+                      type="number"
+                      value={activeTab === 'services' ? (newData.duration_minutes || '') : (newData.price || '')}
+                      onChange={(e) => setNewData({ ...newData, [activeTab === 'services' ? 'duration_minutes' : 'price']: e.target.value })}
+                      className="w-full px-3 py-2 bg-white rounded border border-primary/20 focus:ring-1 focus:ring-primary text-sm"
+                    />
                   </td>
                   <td className="p-6">
-                    {editingId === contact.id ? (
-                      <div className="space-y-2">
-                        <input 
-                          value={editData.address}
-                          onChange={(e) => setEditData({...editData, address: e.target.value})}
-                          className="w-full px-3 py-1 bg-surface-container-low rounded border focus:ring-1 focus:ring-primary text-sm"
-                          placeholder="Endereço"
-                        />
-                        <input 
-                          type="date"
-                          value={editData.lastService}
-                          onChange={(e) => setEditData({...editData, lastService: e.target.value})}
-                          className="w-full px-3 py-1 bg-surface-container-low rounded border focus:ring-1 focus:ring-primary text-sm"
-                        />
-                      </div>
-                    ) : (
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm text-on-surface-variant">{contact.address}</span>
-                          <button 
-                            onClick={() => handleCopy(contact.id, contact.address)}
-                            className="text-on-surface-variant/40 hover:text-primary transition-colors flex items-center gap-1"
-                            title="Copiar endereço"
-                          >
-                            {copyId === contact.id ? (
-                              <Check className="w-3 h-3 text-success" />
-                            ) : (
-                              <Copy className="w-3 h-3" />
-                            )}
-                          </button>
-                        </div>
-                        <p className="text-[10px] font-bold text-primary uppercase">Último: {contact.lastService || '---'}</p>
-                      </div>
-                    )}
+                    <input 
+                      placeholder={activeTab === 'services' ? 'Preço' : 'Quantidade'}
+                      type="number"
+                      value={activeTab === 'services' ? (newData.price || '') : (newData.stock_quantity || '')}
+                      onChange={(e) => setNewData({ ...newData, [activeTab === 'services' ? 'price' : 'stock_quantity']: e.target.value })}
+                      className="w-full px-3 py-2 bg-white rounded border border-primary/20 focus:ring-1 focus:ring-primary text-sm"
+                    />
                   </td>
                   <td className="p-6 text-right">
                     <div className="flex justify-end gap-2">
-                      {editingId === contact.id ? (
-                        <button 
-                          onClick={handleSave}
-                          className="p-2 text-primary hover:bg-primary/10 rounded-lg transition-colors"
-                        >
-                          <Check className="w-5 h-5" />
-                        </button>
+                      <button onClick={handleCreate} className="p-2 text-primary hover:bg-primary/10 rounded-lg"><Check className="w-5 h-5" /></button>
+                      <button onClick={() => setIsAdding(false)} className="p-2 text-error hover:bg-error/10 rounded-lg"><Trash2 className="w-5 h-5" /></button>
+                    </div>
+                  </td>
+                </tr>
+              )}
+
+              {/* List Rows */}
+              {(activeTab === 'contacts' ? allContacts : activeTab === 'services' ? allServices : allProducts).map((item) => (
+                <tr key={item.id} className="hover:bg-surface-container-low/50 transition-colors">
+                  {activeTab === 'contacts' ? (
+                    <>
+                      <td className="p-6">
+                        <div className="flex items-center gap-4">
+                          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
+                            {item.name.charAt(0)}
+                          </div>
+                          {editingId === item.id ? (
+                            <input 
+                              value={editData.name}
+                              onChange={(e) => setEditData({...editData, name: e.target.value})}
+                              className="px-3 py-1 bg-surface-container-low rounded border focus:ring-1 focus:ring-primary"
+                            />
+                          ) : (
+                            <span className="font-bold text-on-surface">{item.name}</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="p-6">
+                        <div className="space-y-1">
+                          {editingId === item.id ? (
+                            <>
+                              <input 
+                                value={editData.email}
+                                onChange={(e) => setEditData({...editData, email: e.target.value})}
+                                className="block px-3 py-1 bg-surface-container-low rounded border focus:ring-1 focus:ring-primary text-sm mb-1"
+                              />
+                              <input 
+                                value={editData.phone}
+                                onChange={(e) => setEditData({...editData, phone: e.target.value})}
+                                className="block px-3 py-1 bg-surface-container-low rounded border focus:ring-1 focus:ring-primary text-sm"
+                              />
+                            </>
+                          ) : (
+                            <>
+                              <p className="text-sm text-on-surface-variant">{item.email}</p>
+                              <div className="flex items-center gap-2">
+                                <p className="text-xs font-medium text-on-surface-variant/70">{item.phone}</p>
+                                <a 
+                                  href={formatWhatsAppLink(item.phone)} 
+                                  target="_blank" 
+                                  rel="noopener noreferrer"
+                                  className="text-[#25D366] hover:opacity-80 transition-opacity"
+                                >
+                                  <WhatsAppIcon className="w-4 h-4" />
+                                </a>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                      <td className="p-6">
+                        {editingId === item.id ? (
+                          <div className="space-y-2">
+                            <input 
+                              value={editData.address}
+                              onChange={(e) => setEditData({...editData, address: e.target.value})}
+                              className="w-full px-3 py-1 bg-surface-container-low rounded border focus:ring-1 focus:ring-primary text-sm"
+                            />
+                            <input 
+                              type="date"
+                              value={editData.lastService}
+                              onChange={(e) => setEditData({...editData, lastService: e.target.value})}
+                              className="w-full px-3 py-1 bg-surface-container-low rounded border focus:ring-1 focus:ring-primary text-sm"
+                            />
+                          </div>
+                        ) : (
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm text-on-surface-variant">{item.address}</span>
+                              <button onClick={() => handleCopy(item.id, item.address)} className="text-on-surface-variant/40 hover:text-primary">
+                                {copyId === item.id ? <Check className="w-3 h-3 text-success" /> : <Copy className="w-3 h-3" />}
+                              </button>
+                            </div>
+                            <p className="text-[10px] font-bold text-primary uppercase">Último: {item.lastService || '---'}</p>
+                          </div>
+                        )}
+                      </td>
+                    </>
+                  ) : activeTab === 'services' ? (
+                    <>
+                      <td className="p-6">
+                        {editingId === item.id ? (
+                          <input 
+                            value={editData.title}
+                            onChange={(e) => setEditData({...editData, title: e.target.value})}
+                            className="w-full px-3 py-1 bg-surface-container-low rounded border focus:ring-1 focus:ring-primary text-sm"
+                          />
+                        ) : (
+                          <span className="font-bold text-on-surface">{item.title}</span>
+                        )}
+                      </td>
+                      <td className="p-6">
+                        {editingId === item.id ? (
+                          <input 
+                            type="number"
+                            value={editData.duration_minutes}
+                            onChange={(e) => setEditData({...editData, duration_minutes: e.target.value})}
+                            className="w-24 px-3 py-1 bg-surface-container-low rounded border focus:ring-1 focus:ring-primary text-sm"
+                          />
+                        ) : (
+                          <span className="text-sm text-on-surface-variant">{item.duration_minutes} min</span>
+                        )}
+                      </td>
+                      <td className="p-6">
+                        {editingId === item.id ? (
+                          <input 
+                            type="number"
+                            value={editData.price}
+                            onChange={(e) => setEditData({...editData, price: e.target.value})}
+                            className="w-24 px-3 py-1 bg-surface-container-low rounded border focus:ring-1 focus:ring-primary text-sm"
+                          />
+                        ) : (
+                          <span className="font-bold text-primary">€{item.price}</span>
+                        )}
+                      </td>
+                    </>
+                  ) : (
+                    <>
+                      <td className="p-6">
+                        {editingId === item.id ? (
+                          <input 
+                            value={editData.name}
+                            onChange={(e) => setEditData({...editData, name: e.target.value})}
+                            className="w-full px-3 py-1 bg-surface-container-low rounded border focus:ring-1 focus:ring-primary text-sm"
+                          />
+                        ) : (
+                          <span className="font-bold text-on-surface">{item.name}</span>
+                        )}
+                      </td>
+                      <td className="p-6">
+                        {editingId === item.id ? (
+                          <input 
+                            type="number"
+                            value={editData.price}
+                            onChange={(e) => setEditData({...editData, price: e.target.value})}
+                            className="w-24 px-3 py-1 bg-surface-container-low rounded border focus:ring-1 focus:ring-primary text-sm"
+                          />
+                        ) : (
+                          <span className="font-bold text-primary">€{item.price}</span>
+                        )}
+                      </td>
+                      <td className="p-6">
+                        {editingId === item.id ? (
+                          <input 
+                            type="number"
+                            value={editData.stock_quantity}
+                            onChange={(e) => setEditData({...editData, stock_quantity: e.target.value})}
+                            className="w-24 px-3 py-1 bg-surface-container-low rounded border focus:ring-1 focus:ring-primary text-sm"
+                          />
+                        ) : (
+                          <span className={`text-sm font-bold ${item.stock_quantity < 5 ? 'text-error' : 'text-on-surface-variant'}`}>
+                            {item.stock_quantity} un
+                          </span>
+                        )}
+                      </td>
+                    </>
+                  )}
+                  <td className="p-6 text-right">
+                    <div className="flex justify-end gap-2">
+                      {editingId === item.id ? (
+                        <button onClick={handleSave} className="p-2 text-primary hover:bg-primary/10 rounded-lg"><Check className="w-5 h-5" /></button>
                       ) : (
-                        <button 
-                          onClick={() => handleEdit(contact)}
-                          className="p-2 text-on-surface-variant hover:text-primary hover:bg-primary/10 rounded-lg transition-colors"
-                        >
-                          <Edit2 className="w-5 h-5" />
-                        </button>
+                        <button onClick={() => startEdit(item)} className="p-2 text-on-surface-variant hover:text-primary hover:bg-primary/10 rounded-lg"><Edit2 className="w-5 h-5" /></button>
                       )}
                       <button 
-                        onClick={() => onDelete(contact.id)}
-                        className="p-2 text-on-surface-variant hover:text-error hover:bg-error/10 rounded-lg transition-colors"
+                        onClick={() => {
+                          if (activeTab === 'contacts') onDeleteContact(item.id);
+                          else if (activeTab === 'services') onDeleteService(item.id);
+                          else if (activeTab === 'products') onDeleteProduct(item.id);
+                        }} 
+                        className="p-2 text-on-surface-variant hover:text-error hover:bg-error/10 rounded-lg"
                       >
                         <Trash2 className="w-5 h-5" />
                       </button>
@@ -944,15 +1142,9 @@ const AdminScreen = ({ allContacts, onDelete, onUpdate }: { allContacts: any[], 
   );
 };
 
-const ServiceSelectionScreen = ({ onNext }: { onNext: () => void }) => {
+const ServiceSelectionScreen = ({ onNext, services }: { onNext: () => void, services: any[] }) => {
   const [selectedService, setSelectedService] = useState(0);
   const [selectedArtisan, setSelectedArtisan] = useState(0);
-
-  const services = [
-    { title: 'Cobertura de Gel de Assinatura', desc: 'Trabalho de cutícula de precisão seguido de uma estrutura de gel reforçada de alto brilho e longa duração.', time: '75 MIN', price: '$85', popular: true },
-    { title: 'Extensões Arquitetónicas', desc: 'Moldes esculpidos personalizados usando gel duro premium ou acrílico para comprimento e durabilidade elegantes.', time: '120 MIN', price: '$120' },
-    { title: 'Nail Art Editorial', desc: 'Desenhos intrincados pintados à mão, elementos 3D ou acentos de cromo minimalistas.', time: '+30 MIN', price: '$40' },
-  ];
 
   const artisans = [
     { name: 'Elena Rossi', role: 'Nível Superior', specialist: 'Extensões Esculpidas', rating: '4.9 (240)', img: 'https://picsum.photos/seed/elena/200/300' },
@@ -979,9 +1171,13 @@ const ServiceSelectionScreen = ({ onNext }: { onNext: () => void }) => {
               Selecionar Serviços
             </h3>
             <div className="space-y-6">
-              {services.map((s, i) => (
+              {services.length === 0 ? (
+                <div className="p-12 text-center bg-surface-container-low rounded-3xl border border-dashed border-outline-variant">
+                  <p className="text-on-surface-variant">Nenhum serviço disponível no momento.</p>
+                </div>
+              ) : services.map((s, i) => (
                 <div 
-                  key={i} 
+                  key={s.id || i} 
                   onClick={() => setSelectedService(i)}
                   className={`group relative p-8 rounded-xl transition-all duration-400 cursor-pointer ${
                     selectedService === i ? 'bg-surface-container-high' : 'bg-surface-container-low hover:bg-surface-container'
@@ -993,10 +1189,10 @@ const ServiceSelectionScreen = ({ onNext }: { onNext: () => void }) => {
                         <h4 className="font-headline text-xl font-bold">{s.title}</h4>
                         {s.popular && <span className="bg-tertiary-fixed text-[#301314] text-[10px] px-2 py-0.5 rounded-full font-bold tracking-widest uppercase">Popular</span>}
                       </div>
-                      <p className="text-on-surface-variant text-sm leading-relaxed mb-4 max-w-md">{s.desc}</p>
+                      <p className="text-on-surface-variant text-sm leading-relaxed mb-4 max-w-md">{s.description || s.desc}</p>
                       <div className="flex items-center gap-6 text-xs font-semibold tracking-wider text-on-surface-variant uppercase">
-                        <span className="flex items-center gap-1.5"><Clock className="w-4 h-4" /> {s.time}</span>
-                        <span className="flex items-center gap-1.5"><CreditCard className="w-4 h-4" /> A PARTIR DE {s.price}</span>
+                        <span className="flex items-center gap-1.5"><Clock className="w-4 h-4" /> {s.duration_minutes || s.time} MIN</span>
+                        <span className="flex items-center gap-1.5"><CreditCard className="w-4 h-4" /> A PARTIR DE €{s.price}</span>
                       </div>
                     </div>
                     <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-all ${
@@ -1443,19 +1639,37 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('home');
   const [currentScreen, setCurrentScreen] = useState('home');
   const [contacts, setContacts] = useState<any[]>([]);
+  const [services, setServices] = useState<any[]>([]);
+  const [products, setProducts] = useState<any[]>([]);
   const [currentUserContact, setCurrentUserContact] = useState<any>(null);
 
   useEffect(() => {
-    const fetchContacts = async () => {
+    const fetchData = async () => {
       if (!isSupabaseConfigured) return;
-      const { data, error } = await supabase
+
+      // Fetch Contacts
+      const { data: contactsData } = await supabase
         .from('contacts')
         .select('*')
         .order('name');
-      
-      if (data) setContacts(data);
+      if (contactsData) setContacts(contactsData);
+
+      // Fetch Services
+      const { data: servicesData } = await supabase
+        .from('services')
+        .select('*')
+        .order('title');
+      if (servicesData) setServices(servicesData);
+
+      // Fetch Products
+      const { data: productsData } = await supabase
+        .from('products')
+        .select('*')
+        .order('name');
+      if (productsData) setProducts(productsData);
     };
-    fetchContacts();
+
+    fetchData();
   }, []);
 
   const handleLogin = (role: 'user' | 'admin', user?: any) => {
@@ -1497,7 +1711,7 @@ export default function App() {
     }
   };
 
-  const handleAdminUpdate = async (id: any, data: any) => {
+  const handleAdminUpdateContact = async (id: any, data: any) => {
     const { error } = await supabase
       .from('contacts')
       .update(data)
@@ -1509,7 +1723,7 @@ export default function App() {
     }
   };
 
-  const handleAdminDelete = async (id: any) => {
+  const handleAdminDeleteContact = async (id: any) => {
     const { error } = await supabase
       .from('contacts')
       .delete()
@@ -1517,6 +1731,74 @@ export default function App() {
 
     if (!error) {
       setContacts(prev => prev.filter(c => c.id !== id));
+    }
+  };
+
+  const handleAdminCreateService = async (data: any) => {
+    const { data: newService, error } = await supabase
+      .from('services')
+      .insert([data])
+      .select()
+      .single();
+
+    if (!error && newService) {
+      setServices(prev => [...prev, newService]);
+    }
+  };
+
+  const handleAdminUpdateService = async (id: any, data: any) => {
+    const { error } = await supabase
+      .from('services')
+      .update(data)
+      .eq('id', id);
+
+    if (!error) {
+      setServices(prev => prev.map(s => s.id === id ? { ...data, id } : s));
+    }
+  };
+
+  const handleAdminDeleteService = async (id: any) => {
+    const { error } = await supabase
+      .from('services')
+      .delete()
+      .eq('id', id);
+
+    if (!error) {
+      setServices(prev => prev.filter(s => s.id !== id));
+    }
+  };
+
+  const handleAdminCreateProduct = async (data: any) => {
+    const { data: newProduct, error } = await supabase
+      .from('products')
+      .insert([data])
+      .select()
+      .single();
+
+    if (!error && newProduct) {
+      setProducts(prev => [...prev, newProduct]);
+    }
+  };
+
+  const handleAdminUpdateProduct = async (id: any, data: any) => {
+    const { error } = await supabase
+      .from('products')
+      .update(data)
+      .eq('id', id);
+
+    if (!error) {
+      setProducts(prev => prev.map(p => p.id === id ? { ...data, id } : p));
+    }
+  };
+
+  const handleAdminDeleteProduct = async (id: any) => {
+    const { error } = await supabase
+      .from('products')
+      .delete()
+      .eq('id', id);
+
+    if (!error) {
+      setProducts(prev => prev.filter(p => p.id !== id));
     }
   };
 
@@ -1564,7 +1846,11 @@ export default function App() {
             <HomeScreen key="home" onBook={handleBook} />
           )}
           {currentScreen === 'services' && (
-            <ServiceSelectionScreen key="services" onNext={() => setCurrentScreen('schedule')} />
+            <ServiceSelectionScreen 
+              key="services" 
+              onNext={() => setCurrentScreen('schedule')} 
+              services={services}
+            />
           )}
           {currentScreen === 'schedule' && (
             <SchedulingScreen key="schedule" onNext={() => setCurrentScreen('checkout')} />
@@ -1583,8 +1869,16 @@ export default function App() {
             <AdminScreen 
               key="admin" 
               allContacts={contacts} 
-              onDelete={handleAdminDelete} 
-              onUpdate={handleAdminUpdate} 
+              allServices={services}
+              allProducts={products}
+              onDeleteContact={handleAdminDeleteContact} 
+              onUpdateContact={handleAdminUpdateContact}
+              onDeleteService={handleAdminDeleteService}
+              onUpdateService={handleAdminUpdateService}
+              onCreateService={handleAdminCreateService}
+              onDeleteProduct={handleAdminDeleteProduct}
+              onUpdateProduct={handleAdminUpdateProduct}
+              onCreateProduct={handleAdminCreateProduct}
             />
           )}
         </AnimatePresence>
